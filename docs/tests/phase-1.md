@@ -102,7 +102,7 @@ Points à vérifier spécifiquement :
 
 | OS | Machine | Build | Blocage | Photo | Libération | Limites observées |
 |---|---|---|---|---|---|---|
-| macOS 27.3.1 (arm64) | ce Mac | ✅ 0 warn | ⏳ test utilisateur | ✅ sonde OK (hooks ⏳) | ⏳ | — |
+| macOS 27.3.1 (arm64) | ce Mac | ✅ 0 warn | ✅ test utilisateur 24/12 19:58 (hook reçoit 5 KeyPressed + 18 MouseMoved et les supprime ; observation « éditeur muet » à confirmer) | ✅ photo au 1er appui (19:58) | ✅ minuterie (Ctrl+C non testé) | — |
 | Windows 11 VM (arm64) | Parallels | ✅ 0 warn | ⏳ test utilisateur | ❌ VM arm64 (runtime x64 seul) | ⏳ | caméra à retester sur PC x64 réel |
 | Linux X11 (x64) | à prévoir | ✅ compile | ⏳ | ⏳ | ⏳ | machine non disponible |
 
