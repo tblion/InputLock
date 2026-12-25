@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Cible unique : la partie WinRT (toasts Windows) vit dans LockScreen.Platform.WinRT,
+         buildée uniquement sur un hôte Windows (cswinrt.exe non exécutable sous macOS, vérifié 25/12). -->
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../LockScreen.Core/LockScreen.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SharpHook" Version="8.0.3" />
+    <PackageReference Include="OpenCvSharp4" Version="4.14.0.20261127" />
+  </ItemGroup>
+
+  <!-- Runtimes natifs OpenCV selon l'OS et l'architecture de build : le binaire se construit sur chaque machine cible
+       (même schéma que les prototypes phase 1, validés macOS arm64 et Windows arm64 VM).
+       Linux : aucun paquet runtime OpenCvSharp4 sur NuGet (vérifié 25/12) — phase 4, hors périmètre ici. -->
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows')) And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'X64'">
+    <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.14.0.20261127" />
+  </ItemGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows')) And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'">
+    <PackageReference Include="OpenCvSharp4.runtime.win-arm64" Version="4.14.0.20261127" />
+  </ItemGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX')) And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'">
+    <PackageReference Include="OpenCvSharp4.runtime.osx.arm64" Version="4.14.0.20261127" />
+  </ItemGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX')) And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'X64'">
+    <PackageReference Include="OpenCvSharp4.runtime.osx.x64" Version="4.14.0.20261127" />
+  </ItemGroup>
+
+</Project>

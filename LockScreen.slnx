@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LockScreen.App/LockScreen.App.csproj" />
+    <Project Path="src/LockScreen.Core/LockScreen.Core.csproj" />
+    <Project Path="src/LockScreen.Platform/LockScreen.Platform.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LockScreen.Core.Tests/LockScreen.Core.Tests.csproj" />
+  </Folder>
+</Solution>

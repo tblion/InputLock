@@ -1,0 +1,11 @@
+<Project>
+
+  <!-- Contraintes globales du dépôt (plan 2026-12-25-core-app-shell, Global Constraints) -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>

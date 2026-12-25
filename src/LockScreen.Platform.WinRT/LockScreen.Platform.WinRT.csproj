@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Projet WinRT isolé : toasts Windows via CsWinRT.
+         Buildé uniquement depuis la VM Windows (hôte Windows) ; référencé conditionnellement par l'App. -->
+    <TargetFramework>net10.0-windows10.0.26100</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../LockScreen.Platform/LockScreen.Platform.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.3.1" />
+  </ItemGroup>
+
+</Project>
