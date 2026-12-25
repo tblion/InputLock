@@ -95,6 +95,25 @@ Points à vérifier spécifiquement :
 - Tuer le processus pendant le grab : le serveur X relâche le grab à la fermeture de connexion
   (filet de sécurité naturel).
 
+## Spike TrayIcon macOS (25/12/2026) — verdict
+
+**Verdict : OUI — `TrayIcon` Avalonia 12.2.2 est fiable sur macOS 27.3.1.** Preuve : capture
+CleanShot utilisateur (icône cadenas dans la menu bar + menu natif « État : Libre » désactivé,
+« Verrouiller », « Quitter »), projet jetable `protos/LockScreen.SpikeTray`.
+
+Observations consignées pour l'app finale :
+
+1. **Icône template obligatoire** : sans `MacOSProperties.SetIsTemplateIcon(tray, true)`,
+   l'icône est rendue telle quelle (noir sur menu bar sombre = invisible). Avec le drapeau,
+   le système colore la silhouette (clair/sombre).
+2. **Écran interne à encoche** : l'item de status peut être replié dans le débordement macOS
+   (comportement système, pas un bug Avalonia) ; visible immédiatement sur écran externe.
+   Mitigation app : tooltip + menu restent accessibles ; rien à coder.
+3. Fonctionne en processus nu (`dotnet run`) comme bundlé ; `TrayIcon.SetIcons(app, icons)`
+   appelé depuis `OnFrameworkInitializationCompleted` ; `NativeMenuExporter` créé sans erreur.
+4. Événement `Clicked` non levé sur macOS (documenté Avalonia) : interaction = menu natif
+   uniquement, ce qui couvre nos besoins (Verrouiller / Annuler / Réglages / Quitter).
+
 ## Tableau de résultats (phase 1)
 
 À compléter par l'utilisateur après ses tests. « Blocage » : entrées avalées pendant les 15 s ?
