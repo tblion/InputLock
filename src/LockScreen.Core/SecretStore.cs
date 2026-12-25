@@ -41,6 +41,9 @@ public sealed class SecretStore
     /// <summary>La combinaison reste en clair (spec).</summary>
     public void SetCombination(IReadOnlyList<KeyId> seq) => _combination = seq.ToArray();
 
+    /// <summary>Combinaison courante (vide si non définie).</summary>
+    public IReadOnlyList<KeyId> Combination => _combination;
+
     public bool VerifyCombination(IReadOnlyList<KeyId> seq) => _combination.SequenceEqual(seq);
 
     /// <summary>Recharge les secrets persistés (Settings) sans ré-hacher le code.</summary>
