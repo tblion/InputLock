@@ -15,10 +15,13 @@
   </ItemGroup>
 
   <!-- Runtime natif OpenCV selon l'OS et l'architecture de build : le prototype se construit sur chaque machine cible.
-       Pas de runtime OpenCV win-arm64 (OpenCvSharp4.runtime.win est x64 seul) : sur Windows ARM64 la caméra
-       échouera proprement (exception capturée) mais les hooks SharpHook (win-arm64 disponible) resteront testables. -->
+       Windows ARM64 : paquet distinct OpenCvSharp4.runtime.win-arm64 (vérifié : binaire natif présent, test VM 25/12). -->
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows')) And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'X64'">
     <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.14.0.20261127" />
+  </ItemGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows')) And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'">
+    <PackageReference Include="OpenCvSharp4.runtime.win-arm64" Version="4.14.0.20261127" />
   </ItemGroup>
 
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX')) And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'">
