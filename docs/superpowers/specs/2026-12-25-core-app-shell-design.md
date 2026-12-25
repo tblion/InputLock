@@ -126,7 +126,7 @@ Décisions techniques prises par le builder-checkant/orchestrateur (marquées «
 - `NativeToastService` : déclencheurs countdown/lock/photos/unlock (WinRT / UNUserNotificationCenter).
 - `SystemPhotoStorage` : dossier local, quota 200, nom `yyyyMMdd-HHmmss-fff.jpg`.
 
-### src/LockScreen.App (Avalonia 11)
+### src/LockScreen.App (Avalonia 12.2.2 — version figée par le plan, le doc parlait d'Avalonia 11)
 
 - `Program` : build DI manuel simple (pas de framework DI), `TimeProvider.System`.
 - `TrayIconService` : icône + menu (état, Verrouiller, Annuler le compte à rebours,
