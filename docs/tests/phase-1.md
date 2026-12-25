@@ -102,8 +102,8 @@ Points à vérifier spécifiquement :
 
 | OS | Machine | Build | Blocage | Photo | Libération | Limites observées |
 |---|---|---|---|---|---|---|
-| macOS 27.3.1 (arm64) | ce Mac | ✅ 0 warn | ✅ test utilisateur 24/12 19:58 (hook reçoit 5 KeyPressed + 18 MouseMoved et les supprime ; observation « éditeur muet » à confirmer) | ✅ photo au 1er appui (19:58) | ✅ minuterie (Ctrl+C non testé) | — |
-| Windows 11 VM (arm64) | Parallels | ✅ 0 warn | ⏳ test utilisateur | ❌ VM arm64 (runtime x64 seul) | ⏳ | caméra à retester sur PC x64 réel |
+| macOS 27.3.1 (arm64) | ce Mac | ✅ 0 warn | ✅ test utilisateur 24/12 19:58 (5 KeyPressed + 18 MouseMoved reçus et supprimés ; comportement normal constaté par l'utilisateur) | ✅ photo au 1er appui (19:58) | ✅ minuterie (Ctrl+C non testé) | — |
+| Windows 11 VM (arm64) | Parallels | ✅ 0 warn | ✅ test utilisateur 25/12 (30 KeyPressed + 13 MousePressed + 2079 MouseMoved reçus et supprimés pendant le blocage ; Notepad muet puis normal ; hook clavier OK en VM ARM64) | ❌ VM arm64 (runtime x64 seul ; échec propre capturé) | ✅ minuterie (Ctrl+C non testé) | caméra à retester sur PC x64 réel ; MouseDragged=0 pendant blocage (press supprimé → mouvements en MouseMoved) |
 | Linux X11 (x64) | à prévoir | ✅ compile | ⏳ | ⏳ | ⏳ | machine non disponible |
 
 ## Evidence déjà collectée (côté automatisé, sans blocage)
