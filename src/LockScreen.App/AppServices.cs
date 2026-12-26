@@ -46,12 +46,27 @@ public sealed class AppServices : IDisposable
     private int _cameraIndex;
     private TrayIconService? _tray;
     private int _disposed;
+    private volatile bool _hookRunning;
+    private volatile bool _matcherPaused;
+    private Action<InputEvent>? _captureSink; // sous _gate ; null = routage normal
 
     /// <summary>Ouverture des réglages (App câble SettingsWindow — Task 11).</summary>
     public event Action? SettingsRequested;
 
     /// <summary>Premier lancement non configuré (App câble AssistantWindow — Task 11).</summary>
     public event Action? AssistantRequested;
+
+    /// <summary>Permissions système (assistant : Check + OpenSystemSettings).</summary>
+    public IPermissionService Permissions => _permissions;
+
+    /// <summary>Caméra courante (assistant : aperçu ; remplacée par ApplySettings).</summary>
+    public ICamera Camera => _camera;
+
+    /// <summary>Réglages persistés actuellement (fusion sûre : ne jamais réutiliser un snapshot périmé).</summary>
+    public Settings CurrentSettings => _settingsStore.Load();
+
+    /// <summary>Le hook global écoute (capture clavier possible).</summary>
+    public bool IsHookRunning => _hookRunning;
 
     public AppServices()
     {
@@ -73,6 +88,7 @@ public sealed class AppServices : IDisposable
         _tray = tray;
         _tray.LockRequested += () => RunOnMachine(() => _machine.StartCountdown());
         _tray.CancelRequested += () => RunOnMachine(() => _machine.CancelCountdown());
+        _tray.AssistantRequested += () => AssistantRequested?.Invoke();
         _tray.SettingsRequested += () => SettingsRequested?.Invoke();
         _tray.QuitRequested += Shutdown;
 
@@ -124,11 +140,120 @@ public sealed class AppServices : IDisposable
         }
     }
 
+    /// <summary>
+    /// Fin de l'assistant (F1–F5) : enregistre combinaison + code (PBKDF2), marque Configured,
+    /// bascule la machine NotConfigured ⇒ Free et met à jour le tray. À appeler depuis le thread UI.
+    /// </summary>
+    public void CompleteAssistantConfiguration(IReadOnlyList<KeyId> combination, IReadOnlyList<KeyId> code)
+    {
+        lock (_gate)
+        {
+            _secrets.SetCombination(combination);
+            _secrets.SetCode(code);
+            var settings = _settingsStore.Load();
+            _settingsStore.Save(settings with
+            {
+                Configured = true,
+                Combination = combination,
+                CodeHashBase64 = _secrets.CodeHashBase64,
+                CodeSaltBase64 = _secrets.CodeSaltBase64,
+            });
+            _machine.MarkConfigured();
+        }
+
+        Dispatcher.UIThread.Post(UpdateTray);
+    }
+
+    /// <summary>Vérifie un code saisi (réglages : ancien code requis pour changer le code).</summary>
+    public bool VerifyCode(IReadOnlyList<KeyId> code) => _secrets.VerifyCode(code);
+
+    /// <summary>
+    /// Sauvegarde les réglages édités par la fenêtre SettingsWindow. Fusion avec un snapshot FRAIS
+    /// du store : les champs sécrets (hash/salt/combinaison) et Configured ne sont jamais écrasés
+    /// par un snapshot périmé portés par la fenêtre. Les changements de code/combinaison passent
+    /// par <see cref="ChangeCode"/> / <see cref="ChangeCombination"/>.
+    /// </summary>
+    public void SaveSettings(Settings edited)
+    {
+        var fresh = _settingsStore.Load();
+        _settingsStore.Save(edited with
+        {
+            Configured = fresh.Configured,
+            CodeHashBase64 = fresh.CodeHashBase64,
+            CodeSaltBase64 = fresh.CodeSaltBase64,
+            Combination = fresh.Combination,
+        });
+        ApplySettings();
+    }
+
+    /// <summary>Change le code de déverrouillage (PBKDF2 re-dérivé) et persiste le nouveau hash/salt.</summary>
+    public void ChangeCode(IReadOnlyList<KeyId> code)
+    {
+        lock (_gate)
+        {
+            _secrets.SetCode(code);
+            var settings = _settingsStore.Load();
+            _settingsStore.Save(settings with
+            {
+                CodeHashBase64 = _secrets.CodeHashBase64,
+                CodeSaltBase64 = _secrets.CodeSaltBase64,
+            });
+        }
+    }
+
+    /// <summary>Change la combinaison de déverrouillage (clair, spec) et persiste.</summary>
+    public void ChangeCombination(IReadOnlyList<KeyId> combination)
+    {
+        lock (_gate)
+        {
+            _secrets.SetCombination(combination);
+            var settings = _settingsStore.Load();
+            _settingsStore.Save(settings with { Combination = combination });
+        }
+    }
+
+    /// <summary>
+    /// Relance l'écoute du hook après obtention des permissions (assistant). Sans effet si le hook
+    /// tourne déjà (alors succès immédiat). Retourne true si le hook écoute après la tentative ;
+    /// le tray est mis à jour (succès ⇒ état restauré, échec ⇒ message plateau).
+    /// </summary>
+    public async Task<bool> RestartListeningAsync()
+    {
+        if (_hookRunning)
+        {
+            return true;
+        }
+
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+        {
+            return false; // Linux = phase 4 : pas de hook au démarrage
+        }
+
+        try
+        {
+            await _blocker.StartListeningAsync(_cts.Token);
+            _hookRunning = true;
+            Dispatcher.UIThread.Post(() =>
+            {
+                _tray?.ClearPlatformMessage();
+                UpdateTray();
+            });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Dispatcher.UIThread.Post(() =>
+                _tray?.SetPlatformMessage("Blocage indisponible : " + ex.GetType().Name));
+            return false;
+        }
+    }
+
     private async Task StartListeningAsync()
     {
         try
         {
             await _blocker.StartListeningAsync(_cts.Token);
+            _hookRunning = true;
         }
         catch (Exception ex)
         {
@@ -138,12 +263,47 @@ public sealed class AppServices : IDisposable
         }
     }
 
+    /// <summary>
+    /// Dirige tout événement hook vers <paramref name="sink"/> (assistant/réglages : capture de
+    /// combinaison ou de code) au lieu du routage machine/matcheur. <c>null</c> rétablit le
+    /// routage normal. À appeler depuis le thread UI ; le sink lui-même est invoqué depuis le
+    /// thread consommateur du hook et doit être rapide (pas d'E/S).
+    /// </summary>
+    public void SetCaptureSink(Action<InputEvent>? sink)
+    {
+        lock (_gate)
+        {
+            _captureSink = sink;
+        }
+    }
+
+    /// <summary>Suspend le matcheur de raccourci global (réglages ouvertes : frapper le raccourci
+    /// courant ne doit pas déclencher un verrouillage). Idempotent.</summary>
+    public void PauseShortcutMatcher() => _matcherPaused = true;
+
+    /// <summary>Résume le matcheur suspendu. Idempotent.</summary>
+    public void ResumeShortcutMatcher() => _matcherPaused = false;
+
     private void OnBlockerInput(InputEvent e)
     {
         lock (_gate)
         {
+            // Filet de sécurité : si la machine est en cours de verrouillage ou bloquée, les
+            // événements retournent toujours à la machine (déverrouillage possible même avec
+            // une fenêtre d'assistant/réglages ouverte). Le sink ne prime que hors verrouillage.
+            if (_captureSink is { } sink && _machine.State is LockState.NotConfigured or LockState.Free)
+            {
+                sink(e); // capture assistant/réglages : le routage normal est suspendu
+                return;
+            }
+
             if (_machine.State == LockState.Free)
             {
+                if (_matcherPaused)
+                {
+                    return; // réglages ouvertes : ignorer les frappées (pas de verrouillage parasite)
+                }
+
                 // raccourci global (F6) : matcheur alimenté seulement pendant Free
                 if (e.Kind == InputKind.KeyPressed && e.Key is { } pressed)
                 {

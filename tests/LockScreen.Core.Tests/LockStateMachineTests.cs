@@ -260,6 +260,53 @@ public class LockStateMachineTests : IDisposable
     }
 
     [Fact]
+    public void MarkConfigured_transitions_NotConfigured_to_Free()
+    {
+        // Task 11 : l'assistant vient de terminer la configuration — la machine doit
+        // passer en Free sans redemander un redémarrage (F1–F5 : « aucun blocage tant
+        // que non configuré », puis verrouillage possible dès la configuration finie)
+        var store = new SettingsStore(_settingsPath);
+        store.Save(store.Load() with { Configured = false });
+
+        var secrets = new SecretStore();
+        secrets.SetCode([KeyIdMap.Letter('A'), KeyIdMap.Letter('B'), KeyIdMap.Letter('C'), KeyIdMap.Letter('D')]);
+
+        var machine = new LockStateMachine(_time, store, secrets, new PhotoPolicy(_time), _permissions);
+        machine.StateChanged += s => _states.Add(s);
+        Assert.Equal(LockState.NotConfigured, machine.State);
+
+        // l'assistant enregistre les secrets + Configured=true, puis bascule la machine
+        store.Save(store.Load() with { Configured = true });
+        machine.MarkConfigured();
+
+        Assert.Equal(LockState.Free, machine.State);
+        Assert.Contains(LockState.Free, _states);
+    }
+
+    [Fact]
+    public void MarkConfigured_noop_when_already_Free()
+    {
+        var m = BuildMachine(configured: true);
+        Assert.Equal(LockState.Free, m.State);
+
+        m.MarkConfigured();
+
+        Assert.Equal(LockState.Free, m.State);
+    }
+
+    [Fact]
+    public void MarkConfigured_noop_when_store_not_configured()
+    {
+        // garde : l'assistant n'a pas enregistré → la machine reste bloquée à NotConfigured
+        var m = BuildMachine(configured: false);
+        Assert.Equal(LockState.NotConfigured, m.State);
+
+        m.MarkConfigured();
+
+        Assert.Equal(LockState.NotConfigured, m.State);
+    }
+
+    [Fact]
     public void StartCountdown_ignored_in_Countdown()
     {
         // Review Focus 6 : pas de double countdown — un seul timer, pas de re-déclenchement

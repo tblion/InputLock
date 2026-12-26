@@ -87,6 +87,21 @@ public sealed class LockStateMachine
     }
 
     /// <summary>
+    /// NotConfigured → Free quand l'assistant vient de terminer la configuration (F1–F5).
+    /// Le store doit dire Configured (l'assistant enregistre avant d'appeler) ; no-op sinon
+    /// et dans tout autre état : la machine ne régresse jamais.
+    /// </summary>
+    public void MarkConfigured()
+    {
+        if (_state != LockState.NotConfigured || !_store.Load().Configured)
+        {
+            return;
+        }
+
+        SetState(LockState.Free);
+    }
+
+    /// <summary>
     /// Entrée brute du hook. KeyPressed/Released : suivi des touches tenues + matcheurs
     /// (uniquement pendant <see cref="LockState.Blocked"/>). MousePressed : FirstPress aussi
     /// (F14 « touche ou clic » ; le simple déplacement ne compte pas).

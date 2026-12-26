@@ -21,6 +21,8 @@ public sealed class SharpHookInputBlocker : IInputBlocker
 
     private int _blocked = NotBlocked;
     private int _disposed;
+    private int _consumerStarted;
+    private TaskCompletionSource<bool>? _started;
     private Task? _listening;
 
     public event Action<InputEvent>? Input;
@@ -34,27 +36,44 @@ public sealed class SharpHookInputBlocker : IInputBlocker
         _hook.MouseMoved += (_, e) => HandleMouse(e.Data.Button, InputKind.MouseMoved, e);
         _hook.MouseDragged += (_, e) => HandleMouse(e.Data.Button, InputKind.MouseDragged, e);
         _hook.MouseWheel += (_, e) => Handle(e, new InputEvent(InputKind.MouseWheel, null, 0));
+
+        // branché une seule fois : complète toujours la tentative la plus récente
+        _hook.HookEnabled += (_, _) => _started?.TrySetResult(true);
     }
 
     /// <summary>
     /// Démarre le hook sur un thread dédié (SimpleGlobalHook.Run bloque le thread appelant ;
     /// le run loop du thread hôte suffit sur macOS) et le consommateur du Channel.
     /// La tâche rendue échoue si le hook ne peut pas s'installer (permissions manquantes).
+    /// Relançable après un échec (permissions accordées entre-temps) : Run() est réarmable
+    /// (IsRunning remis à false en cas d'échec) ; sans effet si le hook tourne déjà ; le
+    /// consommateur du Channel ne démarre qu'une fois.
     /// </summary>
     public Task StartListeningAsync(CancellationToken ct)
     {
-        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _hook.HookEnabled += (_, _) => started.TrySetResult(true);
+        if (_hook.IsRunning)
+        {
+            return Task.CompletedTask; // déjà en écoute : succès immédiat
+        }
 
-        _ = Task.Run(ConsumeAsync);
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _started = started;
+
+        if (Interlocked.Exchange(ref _consumerStarted, 1) == 0)
+        {
+            _ = Task.Run(ConsumeAsync);
+        }
+
         _listening = Task.Run(() =>
         {
             try
             {
                 _hook.Run();
             }
-            catch (HookException ex)
+            catch (Exception ex)
             {
+                // HookException (permissions) mais aussi InvalidOperationException si déjà lancé :
+                // toute exception doit résoudre la tâche rendue, sinon l'await reste bloqué
                 started.TrySetException(ex);
             }
         });

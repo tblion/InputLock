@@ -17,9 +17,11 @@ public sealed class TrayIconService
     private readonly NativeMenuItem _stateItem;
     private readonly NativeMenuItem _lockItem;
     private readonly NativeMenuItem _cancelItem;
+    private bool _platformMessageActive;
 
     public event Action? LockRequested;
     public event Action? CancelRequested;
+    public event Action? AssistantRequested;
     public event Action? SettingsRequested;
     public event Action? QuitRequested;
 
@@ -35,6 +37,9 @@ public sealed class TrayIconService
         _cancelItem = new NativeMenuItem("Annuler le compte à rebours") { IsEnabled = false };
         _cancelItem.Click += (_, _) => CancelRequested?.Invoke();
 
+        var assistantItem = new NativeMenuItem("Assistant…");
+        assistantItem.Click += (_, _) => AssistantRequested?.Invoke();
+
         var settingsItem = new NativeMenuItem("Réglages…");
         settingsItem.Click += (_, _) => SettingsRequested?.Invoke();
 
@@ -43,6 +48,7 @@ public sealed class TrayIconService
 
         var menu = new NativeMenu();
         menu.Items.Add(_stateItem);
+        menu.Items.Add(assistantItem);
         menu.Items.Add(_lockItem);
         menu.Items.Add(_cancelItem);
         menu.Items.Add(settingsItem);
@@ -61,11 +67,18 @@ public sealed class TrayIconService
         TrayIcon.SetIcons(app, new TrayIcons { _tray });
     }
 
-    /// <summary>Met à jour libellé + tooltip selon l'état (thread UI attendu).</summary>
+    /// <summary>Met à jour libellé + tooltip selon l'état (thread UI attendu).
+    /// Sans effet tant qu'un message plateau est actif (Linux, hook KO) : il prime sur l'état.</summary>
     public void SetState(LockState state)
     {
+        if (_platformMessageActive)
+        {
+            return;
+        }
+
         var label = LabelFor(state);
         _stateItem.Header = "État : " + label;
+        _lockItem.IsEnabled = true; // réactive « Verrouiller » après un message plateau levé
         _cancelItem.IsEnabled = state == LockState.Countdown;
         _tray.ToolTipText = "LockScreen — " + label;
     }
@@ -73,11 +86,15 @@ public sealed class TrayIconService
     /// <summary>Message plateau fixe (Linux : « blocage indisponible ici », hook KO, …).</summary>
     public void SetPlatformMessage(string message)
     {
+        _platformMessageActive = true;
         _stateItem.Header = message;
         _lockItem.IsEnabled = false;
         _cancelItem.IsEnabled = false;
         _tray.ToolTipText = "LockScreen — " + message;
     }
+
+    /// <summary>Lève le message plateau ; l'appelant enchaîne sur SetState pour restaurer l'affichage.</summary>
+    public void ClearPlatformMessage() => _platformMessageActive = false;
 
     public static string LabelFor(LockState state) => state switch
     {
