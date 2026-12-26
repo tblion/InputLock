@@ -15,6 +15,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Icône tray monochrome (pattern spike Task 1) -->
+    <AvaloniaResource Include="assets/tray.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../LockScreen.Platform/LockScreen.Platform.csproj" />
     <ProjectReference Include="../LockScreen.Platform.WinRT/LockScreen.Platform.WinRT.csproj" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
   </ItemGroup>

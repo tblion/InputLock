@@ -1,9 +1,15 @@
-// Placeholder minimal : le vrai point d'entrée Avalonia arrive à la Task 10 du plan.
+using Avalonia;
+
 namespace LockScreen.App;
 
 internal static class Program
 {
-    private static void Main()
-    {
-    }
+    [STAThread]
+    private static void Main(string[] args) => BuildAvaloniaApp()
+        .StartWithClassicDesktopLifetime(args);
+
+    private static AppBuilder BuildAvaloniaApp()
+        => AppBuilder.Configure<App>()
+            .UsePlatformDetect()
+            .LogToTrace();
 }
