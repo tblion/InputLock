@@ -1,6 +1,6 @@
 using LockScreen.Platform.Notifications;
 using System.Security;
-using System.Xml;
+using Windows.Data.Xml.Dom;
 using Windows.UI.Notifications;
 
 namespace LockScreen.Platform.WinRT;

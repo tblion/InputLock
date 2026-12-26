@@ -66,6 +66,27 @@ public class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Save_creates_missing_parent_directory()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"lockscreen-settings-{Guid.NewGuid():N}");
+        var store = new SettingsStore(Path.Combine(root, "nested", "settings.json"));
+
+        try
+        {
+            store.Save(SettingsStore.Defaults());
+
+            Assert.True(File.Exists(Path.Combine(root, "nested", "settings.json")));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void MaxDuration_clamped_to_1_and_480()
     {
         var store = new SettingsStore(_path);

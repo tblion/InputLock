@@ -51,6 +51,12 @@ public sealed class SettingsStore
     public void Save(Settings s)
     {
         var clamped = s with { MaxDurationMinutes = Math.Clamp(s.MaxDurationMinutes, 1, 480) };
+        var directory = Path.GetDirectoryName(Path.GetFullPath(_path));
+        if (directory is not null)
+        {
+            Directory.CreateDirectory(directory);
+        }
+
         File.WriteAllText(_path, JsonSerializer.Serialize(clamped));
     }
 }

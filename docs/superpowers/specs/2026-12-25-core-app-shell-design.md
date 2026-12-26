@@ -185,3 +185,16 @@ erreurs caméra/permissions au runtime, détail du relais d'événements hook→
    validation dans la VM Parallels **pilotée par l'agent** (serveur MCP parallels : shell,
    GUI, captures d'écran), sans attendre l'utilisateur pour la VM ; les machines réelles
    restent la validation finale produit.
+
+## Résultats de validation — phase 2 (2026-12-26)
+
+| Plateforme | Build | App / assistant | Blocage réel | Limites / suite |
+|---|---|---|---|---|
+| macOS VM | ⏳ | ⏳ | ⏳ | Validation dans la VM uniquement ; hors bundle `.app`, toast best-effort |
+| Windows 11 ARM64 VM | ✅ | partiel | partiel | Build Release et 68 tests passent ; assistant configuré ; raccourci bloque Notepad et l’arrêt forcé libère ; toast et déverrouillage manuel restent à valider |
+| Linux X11 x64 | — | — | — | Phase 4 |
+
+Les procédures et résultats détaillés sont dans `docs/tests/phase-2-app.md`. Les tests Core et
+Platform utilisent des fakes et ne constituent pas une validation du blocage réel. L’exécution
+sur l’hôte macOS n’est pas retenue comme validation ; les résultats de cette ligne devront venir
+de la VM macOS.
