@@ -12,6 +12,7 @@
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Labs.Gif" Version="12.2.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,6 +23,10 @@
   <ItemGroup>
     <ProjectReference Include="../LockScreen.Platform/LockScreen.Platform.csproj" />
     <ProjectReference Include="../LockScreen.Platform.WinRT/LockScreen.Platform.WinRT.csproj" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LockScreen.App.Tests" />
   </ItemGroup>
 
 </Project>

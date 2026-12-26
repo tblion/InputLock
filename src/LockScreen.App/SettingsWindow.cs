@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using LockScreen.Core;
 using LockScreen.Platform;
@@ -44,6 +45,10 @@ public sealed class SettingsWindow : Window
     private readonly TextBlock _combinationStatus;
     private readonly Button _combinationButton;
     private readonly TextBlock _saveStatus;
+    private readonly CheckBox _overlayBlackBackground;
+    private readonly CheckBox _overlayShowMessage;
+    private readonly TextBox _overlayMessage;
+    private readonly TextBlock _overlayMediaStatus;
 
     private CaptureSession _session = CaptureSession.None;
     private IReadOnlyList<KeyId>? _pendingShortcut;
@@ -51,15 +56,17 @@ public sealed class SettingsWindow : Window
     private IReadOnlyList<KeyId>? _newCombination1;
     private int _cameraCount; // caméras détectées (sondage)
     private int _desiredCameraIndex; // index persisté, réappliqué après le sondage
+    private string _overlayMediaPath;
 
     public SettingsWindow(AppServices services)
     {
         _services = services;
         var settings = services.CurrentSettings;
+        _overlayMediaPath = settings.LockOverlayMediaPath;
 
         Title = "LockScreen — Réglages";
         Width = 560;
-        Height = 720;
+        Height = 820;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
@@ -99,6 +106,46 @@ public sealed class SettingsWindow : Window
         // --- Photos ---
         _photos = new CheckBox { Content = "Prendre des photos lors des tentatives de déverrouillage", IsChecked = settings.PhotosEnabled };
         root.Children.Add(_photos);
+
+        // --- Contenu affiché pendant le blocage ---
+        root.Children.Add(new TextBlock { Text = "Affichage pendant le blocage", FontWeight = FontWeight.Bold });
+        _overlayBlackBackground = new CheckBox
+        {
+            Content = "Afficher un écran noir",
+            IsChecked = settings.LockOverlayBlackBackground,
+        };
+        root.Children.Add(_overlayBlackBackground);
+
+        _overlayShowMessage = new CheckBox
+        {
+            Content = "Afficher un message",
+            IsChecked = settings.LockOverlayShowMessage,
+        };
+        root.Children.Add(_overlayShowMessage);
+        _overlayMessage = new TextBox
+        {
+            Text = settings.LockOverlayMessage,
+            PlaceholderText = "Texte affiché pendant le blocage",
+            Width = 360,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        root.Children.Add(_overlayMessage);
+
+        var mediaButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var chooseMedia = new Button { Content = "Choisir un média…", HorizontalAlignment = HorizontalAlignment.Left };
+        chooseMedia.Click += async (_, _) => await ChooseOverlayMediaAsync();
+        mediaButtons.Children.Add(chooseMedia);
+        var clearMedia = new Button { Content = "Retirer le média", HorizontalAlignment = HorizontalAlignment.Left };
+        clearMedia.Click += (_, _) =>
+        {
+            _overlayMediaPath = "";
+            UpdateOverlayMediaStatus();
+        };
+        mediaButtons.Children.Add(clearMedia);
+        root.Children.Add(mediaButtons);
+        _overlayMediaStatus = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        root.Children.Add(_overlayMediaStatus);
+        UpdateOverlayMediaStatus();
 
         // --- Lancement au démarrage (désactivé : ruling m) ---
         var launch = new CheckBox
@@ -376,9 +423,53 @@ public sealed class SettingsWindow : Window
             MaxDurationMinutes = (int)(_duration.Value ?? current.MaxDurationMinutes),
             CameraIndex = cameraIndex,
             PhotosEnabled = _photos.IsChecked == true,
+            LockOverlayBlackBackground = _overlayBlackBackground.IsChecked == true,
+            LockOverlayShowMessage = _overlayShowMessage.IsChecked == true,
+            LockOverlayMessage = _overlayMessage.Text ?? "",
+            LockOverlayMediaPath = _overlayMediaPath,
         });
         _pendingShortcut = null;
         _saveStatus.Text = "Réglages enregistrés.";
+    }
+
+    private async Task ChooseOverlayMediaAsync()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choisir une image ou un GIF",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Images et GIF")
+                {
+                    Patterns = ["*.gif", "*.png", "*.jpg", "*.jpeg"],
+                },
+            ],
+        });
+
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        var localPath = files[0].TryGetLocalPath();
+        if (string.IsNullOrWhiteSpace(localPath))
+        {
+            _overlayMediaStatus.Text = "Ce média n’est pas accessible par un chemin local.";
+            return;
+        }
+
+        _overlayMediaPath = localPath;
+        UpdateOverlayMediaStatus();
+    }
+
+    private void UpdateOverlayMediaStatus()
+    {
+        _overlayMediaStatus.Text = string.IsNullOrWhiteSpace(_overlayMediaPath)
+            ? "Aucun média sélectionné."
+            : File.Exists(_overlayMediaPath)
+                ? $"Média : {Path.GetFileName(_overlayMediaPath)}"
+                : $"Média introuvable : {Path.GetFileName(_overlayMediaPath)}";
     }
 
     private void OnClosed(object? sender, EventArgs e)

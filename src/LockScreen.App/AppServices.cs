@@ -41,11 +41,13 @@ public sealed class AppServices : IDisposable
     private readonly ShortcutMatcher _shortcut = new();
     private readonly PhotoSessionCounter _photoCounter = new();
     private readonly CancellationTokenSource _cts = new();
+    private readonly LockScreenOverlayService _overlayService = new();
 
     private ICamera _camera;
     private int _cameraIndex;
     private TrayIconService? _tray;
     private int _disposed;
+    private long _overlayVersion;
     private volatile bool _hookRunning;
     private volatile bool _matcherPaused;
     private Action<InputEvent>? _captureSink; // sous _gate ; null = routage normal
@@ -138,6 +140,8 @@ public sealed class AppServices : IDisposable
             _cameraIndex = settings.CameraIndex;
             _camera = new OpenCvSharpCamera(_cameraIndex);
         }
+
+        QueueOverlayReconciliation(settings: settings);
     }
 
     /// <summary>
@@ -330,6 +334,7 @@ public sealed class AppServices : IDisposable
     private void OnStateChanged(LockState state)
     {
         Dispatcher.UIThread.Post(UpdateTray);
+        QueueOverlayReconciliation(state: state);
         if (state == LockState.Countdown)
         {
             Notify("LockScreen", "Verrouillage dans 3 s…"); // F7
@@ -412,6 +417,8 @@ public sealed class AppServices : IDisposable
         catch (Exception)
         {
         }
+
+        QueueOverlayClose();
     }
 
     private void RunOnMachine(Action action)
@@ -425,6 +432,52 @@ public sealed class AppServices : IDisposable
     private void UpdateTray()
     {
         _tray?.SetState(_machine.State);
+    }
+
+    private void QueueOverlayReconciliation(LockState? state = null, Settings? settings = null)
+    {
+        long version;
+        LockState snapshotState;
+        Settings snapshotSettings;
+        lock (_gate)
+        {
+            version = ++_overlayVersion;
+            snapshotState = state ?? _machine.State;
+            snapshotSettings = settings ?? _settingsStore.Load();
+        }
+
+        try
+        {
+            Dispatcher.UIThread.Post(() => _overlayService.Update(version, snapshotState, snapshotSettings));
+        }
+        catch (Exception)
+        {
+            // Le Dispatcher peut déjà être arrêté pendant une fermeture d’urgence.
+        }
+    }
+
+    private void QueueOverlayClose()
+    {
+        long version;
+        lock (_gate)
+        {
+            version = ++_overlayVersion;
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            _overlayService.CloseAll(version);
+            return;
+        }
+
+        try
+        {
+            Dispatcher.UIThread.Post(() => _overlayService.CloseAll(version));
+        }
+        catch (Exception)
+        {
+            // La libération du hook reste prioritaire si le Dispatcher n’accepte plus de tâches.
+        }
     }
 
     private void Notify(string title, string body)
@@ -459,6 +512,28 @@ public sealed class AppServices : IDisposable
         }
 
         _cts.Cancel();
+        long overlayVersion;
+        lock (_gate)
+        {
+            overlayVersion = ++_overlayVersion;
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            _overlayService.CloseAll(overlayVersion);
+        }
+        else
+        {
+            try
+            {
+                Dispatcher.UIThread.Post(() => _overlayService.CloseAll(overlayVersion));
+            }
+            catch (Exception)
+            {
+                // À la fermeture du Dispatcher, l’OS détruira les fenêtres avec le processus.
+            }
+        }
+
         _blocker.Dispose(); // débloque + arrête le hook + complète le Channel
     }
 }

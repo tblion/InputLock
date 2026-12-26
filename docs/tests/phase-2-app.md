@@ -68,6 +68,15 @@ Validation partielle, réalisée uniquement dans la VM. Dépôt transféré dans
 | Raccourci global et blocage réel avec Notepad témoin | ✅ Après le raccourci, la saisie témoin n’a pas modifié Notepad (516 caractères). |
 | Libération après arrêt forcé | ✅ Après `Stop-Process -Id 3076 -Force`, Notepad a accepté la saisie témoin ; le contenu a été restauré à 516 caractères. |
 | Déverrouillage manuel par combinaison/code | ⏳ Non testé : les secrets saisis pendant l’assistant n’ont pas été relus ni consignés. |
+| Rendu noir + message personnalisé et fermeture après arrêt forcé | ✅ Vérifié dans la VM Windows : raccourci de blocage, voile noir/message visible, puis fermeture/libération après arrêt forcé. |
+| Fermeture d’urgence quand l’UI est indisponible | ⚠️ La fermeture est immédiate si le callback est déjà sur le Dispatcher; sinon elle est postée au meilleur effort et le processus doit terminer pour éliminer les fenêtres natives. |
+| Message seul, média seul, noir + média/GIF | ✅ Noir + message validés au smoke initial; média seul et noir + message + GIF animé validés dans la VM. |
+| Lecture et boucle d’un GIF animé local | ✅ Validé dans la VM avec un GIF de mire généré pour le test (8 images/2 s); les captures successives montrent une animation. Fichier temporaire supprimé. |
+| Picker, annulation, retrait et persistance PNG/JPEG/GIF | ⏳ Non validés manuellement dans l’interface. |
+| Écran ajouté/retiré réconcilié au cycle suivant | ⏳ Couvert par test App avec écrans factices; pas de test multi-écran réel. |
+| Média absent/illisible n’empêche pas le blocage ni l’affichage des autres éléments | ✅ Chemin manquant couvert par test App; GIF textuel corrompu essayé dans la VM avec noir/message toujours visibles. |
+| Build Release comprenant les nouveaux tests App/Core | ✅ `dotnet build LockScreen.slnx -c Release` : 0 avertissement, 0 erreur. |
+| Suite C# réactivée après validation du rendu de base | ✅ `dotnet test LockScreen.slnx -c Release --no-build` : 81 réussis (Core 67, Platform 3, App 11), 0 échec. |
 
 Deux défauts rencontrés pendant la validation ont été corrigés : le toast WinRT doit utiliser
 `Windows.Data.Xml.Dom.XmlDocument`, et `SettingsStore.Save` doit créer le dossier parent avant

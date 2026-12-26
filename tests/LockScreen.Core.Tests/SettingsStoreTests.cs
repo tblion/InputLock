@@ -1,4 +1,3 @@
-using System.Text.Json;
 using LockScreen.Core;
 
 namespace LockScreen.Core.Tests;
@@ -33,6 +32,10 @@ public class SettingsStoreTests : IDisposable
         Assert.Empty(s.Combination);
         Assert.Equal("", s.CodeHashBase64);
         Assert.Equal("", s.CodeSaltBase64);
+        Assert.False(s.LockOverlayBlackBackground);
+        Assert.False(s.LockOverlayShowMessage);
+        Assert.Equal("Écran verrouillé", s.LockOverlayMessage);
+        Assert.Equal("", s.LockOverlayMediaPath);
     }
 
     [Fact]
@@ -48,7 +51,11 @@ public class SettingsStoreTests : IDisposable
             LaunchAtStartup: true,
             CodeHashBase64: "hash",
             CodeSaltBase64: "salt",
-            Combination: [new KeyId(KeyIdMap.Shift), new KeyId(KeyIdMap.Control), KeyIdMap.Letter('Z')]);
+            Combination: [new KeyId(KeyIdMap.Shift), new KeyId(KeyIdMap.Control), KeyIdMap.Letter('Z')],
+            LockOverlayBlackBackground: true,
+            LockOverlayShowMessage: false,
+            LockOverlayMessage: "Accès suspendu",
+            LockOverlayMediaPath: "C:\\Media\\park.gif");
 
         store.Save(original);
         var loaded = store.Load();
@@ -63,6 +70,40 @@ public class SettingsStoreTests : IDisposable
         Assert.Equal(original.CodeHashBase64, loaded.CodeHashBase64);
         Assert.Equal(original.CodeSaltBase64, loaded.CodeSaltBase64);
         Assert.Equal(original.Combination, loaded.Combination);
+        Assert.Equal(original.LockOverlayBlackBackground, loaded.LockOverlayBlackBackground);
+        Assert.Equal(original.LockOverlayShowMessage, loaded.LockOverlayShowMessage);
+        Assert.Equal(original.LockOverlayMessage, loaded.LockOverlayMessage);
+        Assert.Equal(original.LockOverlayMediaPath, loaded.LockOverlayMediaPath);
+    }
+
+    [Fact]
+    public void SettingsStore_missing_overlay_properties_uses_defaults()
+    {
+        File.WriteAllText(
+            _path,
+            """{"Configured":false,"LockShortcut":[],"MaxDurationMinutes":60,"CameraIndex":-1,"PhotosEnabled":true,"LaunchAtStartup":false,"CodeHashBase64":"","CodeSaltBase64":"","Combination":[]}""");
+
+        var settings = new SettingsStore(_path).Load();
+
+        Assert.False(settings.LockOverlayBlackBackground);
+        Assert.False(settings.LockOverlayShowMessage);
+        Assert.Equal("Écran verrouillé", settings.LockOverlayMessage);
+        Assert.Equal("", settings.LockOverlayMediaPath);
+    }
+
+    [Fact]
+    public void SettingsStore_explicit_overlay_values_are_preserved()
+    {
+        File.WriteAllText(
+            _path,
+            """{"Configured":false,"LockShortcut":[],"MaxDurationMinutes":60,"CameraIndex":-1,"PhotosEnabled":true,"LaunchAtStartup":false,"CodeHashBase64":"","CodeSaltBase64":"","Combination":[],"LockOverlayBlackBackground":true,"LockOverlayShowMessage":false,"LockOverlayMessage":"","LockOverlayMediaPath":"C:\\Media\\park.gif"}""");
+
+        var settings = new SettingsStore(_path).Load();
+
+        Assert.True(settings.LockOverlayBlackBackground);
+        Assert.False(settings.LockOverlayShowMessage);
+        Assert.Equal("", settings.LockOverlayMessage);
+        Assert.Equal("C:\\Media\\park.gif", settings.LockOverlayMediaPath);
     }
 
     [Fact]

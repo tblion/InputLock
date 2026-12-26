@@ -12,7 +12,11 @@ public sealed record Settings(
     bool LaunchAtStartup,
     string CodeHashBase64,
     string CodeSaltBase64,
-    IReadOnlyList<KeyId> Combination);
+    IReadOnlyList<KeyId> Combination,
+    bool LockOverlayBlackBackground,
+    bool LockOverlayShowMessage,
+    string LockOverlayMessage,
+    string LockOverlayMediaPath);
 
 /// <summary>Lecture/écriture JSON des réglages ; clamp de la durée max (F13).</summary>
 public sealed class SettingsStore
@@ -30,7 +34,11 @@ public sealed class SettingsStore
         LaunchAtStartup: false,
         CodeHashBase64: "",
         CodeSaltBase64: "",
-        Combination: []);
+        Combination: [],
+        LockOverlayBlackBackground: false,
+        LockOverlayShowMessage: false,
+        LockOverlayMessage: "Écran verrouillé",
+        LockOverlayMediaPath: "");
 
     public Settings Load()
     {
@@ -45,7 +53,13 @@ public sealed class SettingsStore
             return Defaults();
         }
 
-        return loaded with { MaxDurationMinutes = Math.Clamp(loaded.MaxDurationMinutes, 1, 480) };
+        var defaults = Defaults();
+        return loaded with
+        {
+            MaxDurationMinutes = Math.Clamp(loaded.MaxDurationMinutes, 1, 480),
+            LockOverlayMessage = loaded.LockOverlayMessage ?? defaults.LockOverlayMessage,
+            LockOverlayMediaPath = loaded.LockOverlayMediaPath ?? defaults.LockOverlayMediaPath
+        };
     }
 
     public void Save(Settings s)
