@@ -22,7 +22,6 @@ public sealed class LockStateMachine
 
     private ITimer? _countdownTimer;
     private ITimer? _firstPressTimer;
-    private ITimer? _maxDurationTimer;
 
     private LockState _state;
 
@@ -57,7 +56,7 @@ public sealed class LockStateMachine
     /// <summary>App ⇒ IInputBlocker.Unblock().</summary>
     public event Action? UnblockRequested;
 
-    /// <summary>« Manual », « AutoUnlock », « Error:&lt;raison&gt; ».</summary>
+    /// <summary>« Manual », « SystemSessionUnlocked », « Error:&lt;raison&gt; ».</summary>
     public event Action<string>? UnblockedWithReason;
 
     /// <summary>Free seulement ; refusé si non configuré ou countdown déjà en cours (Focus 6).</summary>
@@ -168,6 +167,15 @@ public sealed class LockStateMachine
         LeaveBlocked($"Error:{reason}");
     }
 
+    /// <summary>Le retour d'une session système authentifiée libère le blocage LockScreen.</summary>
+    public void OnSystemSessionUnlocked()
+    {
+        if (_state is LockState.Blocked or LockState.AwaitRelease)
+        {
+            LeaveBlocked("SystemSessionUnlocked");
+        }
+    }
+
     private void OnCountdownTick(object? state)
     {
         if (_state != LockState.Countdown)
@@ -198,18 +206,6 @@ public sealed class LockStateMachine
 
         BlockRequested?.Invoke();
         SetState(LockState.Blocked);
-
-        var minutes = _store.Load().MaxDurationMinutes; // F13 : auto-unlock 1–480 min
-        _maxDurationTimer = _time.CreateTimer(
-            OnAutoUnlockTick, null, TimeSpan.FromMinutes(minutes), Timeout.InfiniteTimeSpan);
-    }
-
-    private void OnAutoUnlockTick(object? state)
-    {
-        if (_state == LockState.Blocked)
-        {
-            LeaveBlocked("AutoUnlock");
-        }
     }
 
     private void OnSubmitted(IReadOnlyList<KeyId> buffer)
@@ -277,8 +273,6 @@ public sealed class LockStateMachine
         _countdownTimer = null;
         _firstPressTimer?.Dispose(); // F17 : annulation de la capture différée
         _firstPressTimer = null;
-        _maxDurationTimer?.Dispose();
-        _maxDurationTimer = null;
         _unlock.Reset(); // vide le buffer et tue le timer d'abandon
         _combination.Reset();
         _heldKeys.Clear();

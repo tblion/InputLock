@@ -36,6 +36,10 @@ public sealed class AppServices : IDisposable
     private readonly PermissionService _permissions = new();
     private readonly LockStateMachine _machine;
     private readonly IInputBlocker _blocker;
+    private readonly SessionUnlockMonitor _sessionUnlockMonitor = new();
+    private readonly SemaphoreSlim _sessionSwitchGate = new(1, 1);
+    private readonly TaskCompletionSource<bool> _sessionMonitorReady =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly INotificationService _notifications;
     private readonly SystemPhotoStorage _storage;
     private readonly ShortcutMatcher _shortcut = new();
@@ -50,6 +54,8 @@ public sealed class AppServices : IDisposable
     private long _overlayVersion;
     private volatile bool _hookRunning;
     private volatile bool _matcherPaused;
+    private bool _systemSessionLocked;
+    private bool _sessionMonitorFailed;
     private Action<InputEvent>? _captureSink; // sous _gate ; null = routage normal
 
     /// <summary>Ouverture des réglages (App câble SettingsWindow — Task 11).</summary>
@@ -100,6 +106,9 @@ public sealed class AppServices : IDisposable
         _machine.BlockRequested += OnBlockRequested;
         _machine.UnblockRequested += OnUnblockRequested;
         _machine.UnblockedWithReason += OnUnblockedWithReason;
+        _sessionUnlockMonitor.SessionLocked += OnSystemSessionLocked;
+        _sessionUnlockMonitor.SessionUnlocked += OnSystemSessionUnlocked;
+        _sessionUnlockMonitor.ListenerUnavailable += OnSessionUnlockMonitorUnavailable;
         _shortcut.Hit += OnShortcutHit;
 
         // Filets de sécurité (plan j) : toute sortie libère les entrées
@@ -114,7 +123,7 @@ public sealed class AppServices : IDisposable
         }
         else
         {
-            _ = StartListeningAsync();
+            _ = StartPlatformListenersAsync();
         }
 
         UpdateTray();
@@ -223,14 +232,99 @@ public sealed class AppServices : IDisposable
     /// </summary>
     public async Task<bool> RestartListeningAsync()
     {
-        if (_hookRunning)
+        bool monitorReady;
+        try
         {
-            return true;
+            monitorReady = await _sessionMonitorReady.Task.WaitAsync(_cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
 
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+        if (!monitorReady)
         {
-            return false; // Linux = phase 4 : pas de hook au démarrage
+            return false;
+        }
+
+        try
+        {
+            await _sessionSwitchGate.WaitAsync(_cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+
+        try
+        {
+            lock (_gate)
+            {
+                if (_systemSessionLocked)
+                {
+                    return false;
+                }
+            }
+
+            return await TryStartListeningAsync();
+        }
+        finally
+        {
+            _sessionSwitchGate.Release();
+        }
+    }
+
+    private async Task StartPlatformListenersAsync()
+    {
+        try
+        {
+            await _sessionUnlockMonitor.StartAsync(_cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            _sessionMonitorReady.TrySetResult(false);
+            OnSessionUnlockMonitorUnavailable();
+            return;
+        }
+
+        _sessionMonitorReady.TrySetResult(true);
+        try
+        {
+            await _sessionSwitchGate.WaitAsync(_cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        try
+        {
+            bool sessionLocked;
+            lock (_gate)
+            {
+                sessionLocked = _systemSessionLocked;
+            }
+
+            if (!sessionLocked)
+            {
+                _ = await TryStartListeningAsync();
+            }
+        }
+        finally
+        {
+            _sessionSwitchGate.Release();
+        }
+    }
+
+    private async Task<bool> TryStartListeningAsync()
+    {
+        if (_cts.IsCancellationRequested)
+        {
+            return false;
         }
 
         try
@@ -244,26 +338,15 @@ public sealed class AppServices : IDisposable
             });
             return true;
         }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
         catch (Exception ex)
         {
             Dispatcher.UIThread.Post(() =>
                 _tray?.SetPlatformMessage("Blocage indisponible : " + ex.GetType().Name));
             return false;
-        }
-    }
-
-    private async Task StartListeningAsync()
-    {
-        try
-        {
-            await _blocker.StartListeningAsync(_cts.Token);
-            _hookRunning = true;
-        }
-        catch (Exception ex)
-        {
-            // permissions manquantes ou hook impossible : message plateau, jamais fatal
-            Dispatcher.UIThread.Post(() =>
-                _tray?.SetPlatformMessage("Blocage indisponible : " + ex.GetType().Name));
         }
     }
 
@@ -292,6 +375,11 @@ public sealed class AppServices : IDisposable
     {
         lock (_gate)
         {
+            if (_systemSessionLocked)
+            {
+                return;
+            }
+
             // Filet de sécurité : si la machine est en cours de verrouillage ou bloquée, les
             // événements retournent toujours à la machine (déverrouillage possible même avec
             // une fenêtre d'assistant/réglages ouverte). Le sink ne prime que hors verrouillage.
@@ -398,6 +486,184 @@ public sealed class AppServices : IDisposable
         int photos = _photoCounter.Count;
         _photoCounter.Reset();
         Notify("LockScreen", $"Déverrouillé ({PhotosLabel(photos)})"); // F19
+    }
+
+    private void OnSystemSessionUnlocked()
+    {
+        _ = ResumeAfterSystemSessionUnlockAsync();
+    }
+
+    private void OnSystemSessionLocked()
+    {
+        lock (_gate)
+        {
+            if (_systemSessionLocked || Volatile.Read(ref _disposed) != 0)
+            {
+                return;
+            }
+
+            _systemSessionLocked = true;
+            if (_machine.State is LockState.Blocked or LockState.AwaitRelease)
+            {
+                OnUnblockRequested();
+            }
+            else if (_machine.State == LockState.Countdown)
+            {
+                _machine.CancelCountdown();
+            }
+        }
+
+        _ = StopForSystemSessionLockAsync();
+    }
+
+    private async Task StopForSystemSessionLockAsync()
+    {
+        try
+        {
+            await _sessionSwitchGate.WaitAsync(_cts.Token);
+            try
+            {
+                if (Volatile.Read(ref _disposed) == 0)
+                {
+                    await _blocker.StopListeningAsync();
+                    _hookRunning = false;
+                }
+            }
+            finally
+            {
+                _sessionSwitchGate.Release();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // La fermeture de l’application annule la transition en cours.
+        }
+        catch (Exception)
+        {
+            OnSessionUnlockMonitorUnavailable();
+        }
+    }
+
+    private async Task ResumeAfterSystemSessionUnlockAsync()
+    {
+        try
+        {
+            await _sessionSwitchGate.WaitAsync(_cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        try
+        {
+            lock (_gate)
+            {
+                if (!_systemSessionLocked || Volatile.Read(ref _disposed) != 0)
+                {
+                    return;
+                }
+            }
+
+            bool listening = await TryStartListeningAsync();
+            lock (_gate)
+            {
+                _systemSessionLocked = false;
+                _machine.OnSystemSessionUnlocked();
+            }
+
+            if (!listening)
+            {
+                Dispatcher.UIThread.Post(() =>
+                    _tray?.SetPlatformMessage("Écoute clavier indisponible après le retour de session"));
+            }
+        }
+        finally
+        {
+            _sessionSwitchGate.Release();
+        }
+    }
+
+    private void OnSessionUnlockMonitorUnavailable()
+    {
+        lock (_gate)
+        {
+            if (_sessionMonitorFailed || Volatile.Read(ref _disposed) != 0)
+            {
+                return;
+            }
+
+            _sessionMonitorFailed = true;
+            _systemSessionLocked = true;
+        }
+
+        _sessionMonitorReady.TrySetResult(false);
+        _ = ApplySessionMonitorFallbackAsync();
+    }
+
+    private async Task ApplySessionMonitorFallbackAsync()
+    {
+        try
+        {
+            await _sessionSwitchGate.WaitAsync(_cts.Token);
+            try
+            {
+                if (Volatile.Read(ref _disposed) != 0)
+                {
+                    return;
+                }
+
+                await _blocker.StopListeningAsync();
+                _hookRunning = false;
+                lock (_gate)
+                {
+                    if (_machine.State == LockState.Countdown)
+                    {
+                        _machine.CancelCountdown();
+                    }
+
+                    if (_machine.State is LockState.Blocked or LockState.AwaitRelease)
+                    {
+                        _machine.OnSystemSessionUnlocked();
+                    }
+                }
+
+                Dispatcher.UIThread.Post(() =>
+                    _tray?.SetPlatformMessage("Détection du retour de session indisponible — relancez LockScreen"));
+            }
+            finally
+            {
+                _sessionSwitchGate.Release();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // La fermeture de l’application annule le repli.
+        }
+        catch (Exception)
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                return;
+            }
+
+            _blocker.Unblock();
+            lock (_gate)
+            {
+                if (_machine.State == LockState.Countdown)
+                {
+                    _machine.CancelCountdown();
+                }
+
+                if (_machine.State is LockState.Blocked or LockState.AwaitRelease)
+                {
+                    _machine.OnSystemSessionUnlocked();
+                }
+            }
+
+            Dispatcher.UIThread.Post(() =>
+                _tray?.SetPlatformMessage("Écoute clavier indisponible — relancez LockScreen"));
+        }
     }
 
     private void EmergencyRelease(string source)
@@ -512,6 +778,11 @@ public sealed class AppServices : IDisposable
         }
 
         _cts.Cancel();
+        _sessionMonitorReady.TrySetResult(false);
+        _sessionUnlockMonitor.SessionLocked -= OnSystemSessionLocked;
+        _sessionUnlockMonitor.SessionUnlocked -= OnSystemSessionUnlocked;
+        _sessionUnlockMonitor.ListenerUnavailable -= OnSessionUnlockMonitorUnavailable;
+        _sessionUnlockMonitor.Dispose();
         long overlayVersion;
         lock (_gate)
         {

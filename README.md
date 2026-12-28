@@ -48,7 +48,9 @@ L’assistant n’affiche pas les touches du code : il indique seulement le nomb
 - **Avec le raccourci :** le raccourci initial est **Maj + Ctrl + Alt + L**. Il peut être changé dans les réglages.
 - Au terme du compte à rebours, LockScreen attend que toutes les touches maintenues soient relâchées avant de bloquer.
 - Pour déverrouiller, rejouez la combinaison configurée, ou saisissez le code puis appuyez sur Entrée. La saisie ne s’affiche pas à l’écran. Un code incorrect ne déverrouille pas l’application.
-- La durée maximale provoque un déverrouillage automatique, même si aucune combinaison ni code n’est saisi.
+- Le blocage n’a pas de durée maximale.
+- Sous Windows, verrouillez la session avec **Windows + L** ; après authentification et retour dans la session, LockScreen libère automatiquement les entrées. **Ctrl + Alt + Suppr** ouvre l’écran de sécurité : choisissez **Verrouiller** pour obtenir le même effet.
+- Sur macOS, verrouillez l’écran depuis le menu Apple ou avec **Ctrl + Cmd + Q** ; après déverrouillage et retour à la session, LockScreen libère automatiquement les entrées. Le code et la combinaison LockScreen restent des moyens de déverrouillage direct.
 
 Le menu de l’icône affiche l’état courant et propose **Assistant…**, **Verrouiller**, **Annuler le compte à rebours**, **Réglages…** et **Quitter**. L’annulation n’est disponible que pendant le compte à rebours.
 
@@ -59,7 +61,6 @@ Ouvrez **Réglages…** depuis le menu de l’icône LockScreen dans la zone de 
 | Réglage | Valeur initiale |
 |---|---|
 | Raccourci | Maj + Ctrl + Alt + L |
-| Durée maximale | 60 minutes |
 | Caméra | Par défaut |
 | Photos des tentatives | Activées |
 | Fond noir | Désactivé |
@@ -71,10 +72,6 @@ Ouvrez **Réglages…** depuis le menu de l’icône LockScreen dans la zone de 
 ### Raccourci de verrouillage
 
 Affiche le raccourci courant (par défaut **Maj + Ctrl + Alt + L**). Cliquez sur **Changer le raccourci…**, maintenez au moins deux modificateurs puis appuyez sur une touche. **Échap** annule la capture. Cliquez sur **Enregistrer** pour appliquer le nouveau raccourci.
-
-### Durée maximale de verrouillage
-
-Nombre de minutes avant le déverrouillage automatique. La valeur initiale est **60 minutes** ; la plage autorisée est **1 à 480 minutes**. Cette limite ne peut pas être désactivée.
 
 ### Caméra
 
@@ -125,7 +122,7 @@ Cliquez sur **Changer la combinaison…**, saisissez une combinaison d’au moin
 
 ### Enregistrer
 
-Le bouton **Enregistrer** sauvegarde le raccourci, la durée, la caméra, l’option photo et les options d’affichage. Les changements de code et de combinaison sont enregistrés immédiatement après leur confirmation.
+Le bouton **Enregistrer** sauvegarde le raccourci, la caméra, l’option photo et les options d’affichage. Les changements de code et de combinaison sont enregistrés immédiatement après leur confirmation.
 
 ## Dépannage
 

@@ -13,6 +13,8 @@ public sealed class FakeInputBlocker : IInputBlocker
 
     public Task StartListeningAsync(CancellationToken ct) => Task.CompletedTask;
 
+    public Task StopListeningAsync() => Task.CompletedTask;
+
     public void Block()
     {
         BlockCount++;

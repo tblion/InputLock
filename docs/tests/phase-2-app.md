@@ -37,8 +37,7 @@ d’écran et essais produit devront tous être réalisés dans cette VM.
 6. Faire une tentative de code invalide, attendre la capture différée, puis vérifier une photo
    dans `~/Library/Application Support/LockScreen/Photos`. Refaire une tentative et déverrouiller
    avant les 3 secondes : aucune photo différée ne doit être écrite.
-7. Régler la durée maximale à 1 minute, verrouiller et vérifier la libération automatique.
-8. Refaire un blocage et quitter de force le processus depuis Moniteur d’activité ; confirmer
+7. Refaire un blocage et quitter de force le processus depuis Moniteur d’activité ; confirmer
    que les entrées sont libérées. Enfin, retirer une permission, revérifier dans l’assistant,
    et confirmer que l’application refuse le blocage.
 
@@ -49,8 +48,25 @@ d’écran et essais produit devront tous être réalisés dans cette VM.
 | Menu tray et commandes | ⏳ À valider. |
 | Compte à rebours, annulation et toast | ⏳ À valider (toast hors bundle best-effort). |
 | Blocage, déverrouillage combinaison et code | ⏳ À valider. |
+| Retour de session Windows/macOS, arrêt puis reprise du hook | ⏳ À valider. |
 | Photo ratée / annulation F17 | ⏳ À valider. |
-| Auto-unlock 1 minute / arrêt forcé / retrait permission | ⏳ À valider. |
+| Arrêt forcé / retrait permission | ⏳ À valider. |
+
+### Windows : retour de session
+
+1. Verrouiller LockScreen, puis presser **Windows + L**.
+2. Authentifier la session Windows et revenir au bureau.
+3. Vérifier que LockScreen a relâché clavier et souris sans demander son code.
+4. Répéter en état Libre avant de verrouiller Windows : le retour de session ne doit pas produire de transition LockScreen parasite.
+
+### macOS : retour de session et protection des entrées
+
+1. Lancer LockScreen dans la session utilisateur et vérifier que le listener signale READY avant le démarrage du hook.
+2. Bloquer LockScreen, puis verrouiller macOS avec **Ctrl + Cmd + Q**.
+3. Vérifier que l’écran de connexion accepte l’authentification et que LockScreen ne supprime ni ne traite les entrées système.
+4. Déverrouiller macOS ; vérifier que LockScreen revient à Libre, puis confirmer dans une application témoin que les entrées sont de nouveau acceptées.
+5. Répéter en état Libre, puis lancer LockScreen depuis une session déjà verrouillée : le hook doit rester arrêté jusqu’au signal d’unlock.
+6. Quitter LockScreen et vérifier qu’aucun processus listener `osascript` ne subsiste. Ne jamais écrire ni journaliser les touches du secret système.
 
 ## Windows 11 ARM64 (VM Parallels)
 

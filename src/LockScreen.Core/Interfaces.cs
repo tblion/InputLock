@@ -7,6 +7,9 @@ public interface IInputBlocker : IDisposable
 
     Task StartListeningAsync(CancellationToken ct);
 
+    /// <summary>Arrête le hook puis attend la purge FIFO des entrées déjà publiées.</summary>
+    Task StopListeningAsync();
+
     void Block();
 
     /// <summary>Idempotent ; ne lance jamais.</summary>

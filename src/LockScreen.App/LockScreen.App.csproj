@@ -15,6 +15,10 @@
     <PackageReference Include="Avalonia.Labs.Gif" Version="12.2.0" />
   </ItemGroup>
 
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.0" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Icône tray monochrome (pattern spike Task 1) -->
     <AvaloniaResource Include="assets/tray.png" />

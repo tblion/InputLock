@@ -48,7 +48,9 @@ The assistant does not display the code’s keys; it only shows the number of ca
 - **With the shortcut:** the initial shortcut is **Shift + Ctrl + Alt + L**. It can be changed in settings.
 - After the countdown, LockScreen waits for all held keys to be released before blocking input.
 - To unlock, replay the configured combination, or enter the code and press Enter. Typed input is not shown on screen. An incorrect code does not unlock the app.
-- The maximum duration automatically unlocks the app even if no combination or code is entered.
+- The lock has no maximum duration.
+- On Windows, lock the session with **Windows + L**; after authenticating and returning to the session, LockScreen releases input automatically. **Ctrl + Alt + Delete** opens the security screen; choose **Lock** for the same effect.
+- On macOS, lock the screen from the Apple menu or with **Ctrl + Cmd + Q**; after unlocking and returning to the session, LockScreen releases input automatically. Its own code and combination remain available as direct unlock methods.
 
 The notification-area menu shows the current state and offers **Assistant…**, **Verrouiller** (Lock), **Annuler le compte à rebours** (Cancel countdown), **Réglages…** (Settings), and **Quitter** (Quit). Cancel is enabled only during the countdown.
 
@@ -59,7 +61,6 @@ Open **Réglages…** (Settings) from the LockScreen notification-area icon menu
 | Setting | Initial value |
 |---|---|
 | Lock shortcut | Shift + Ctrl + Alt + L |
-| Maximum duration | 60 minutes |
 | Camera | Default |
 | Attempt photos | Enabled |
 | Black background | Disabled |
@@ -71,10 +72,6 @@ Open **Réglages…** (Settings) from the LockScreen notification-area icon menu
 ### Lock shortcut
 
 Shows the current shortcut (default **Shift + Ctrl + Alt + L**). Click **Changer le raccourci…** (Change shortcut), hold at least two modifiers, then press a key. **Escape** cancels the capture. Click **Enregistrer** (Save) to apply the new shortcut.
-
-### Maximum lock duration
-
-The number of minutes before automatic unlock. The initial value is **60 minutes**; the allowed range is **1 to 480 minutes**. This limit cannot be disabled.
 
 ### Camera
 
@@ -125,7 +122,7 @@ Click **Changer la combinaison…** (Change combination), enter a combination of
 
 ### Save
 
-The **Enregistrer** (Save) button saves the shortcut, duration, camera, photo option, and display options. Code and combination changes are saved immediately after confirmation.
+The **Enregistrer** (Save) button saves the shortcut, camera, photo option, and display options. Code and combination changes are saved immediately after confirmation.
 
 ## Troubleshooting
 

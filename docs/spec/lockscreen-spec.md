@@ -35,7 +35,7 @@ périmètre.
 
 - F11 : combinaison secrète **ou** code + Entrée.
 - F12 : **aucun retour visuel** pendant la saisie.
-- F13 : auto-unlock réglable **1–480 min**, défaut 60 min, **non désactivable**.
+- F13 : le retour à une session Windows ou macOS déverrouillée libère LockScreen ; pas de déverrouillage automatique par durée. Le code et la combinaison restent des moyens de déverrouillage direct.
 
 ### Photos
 
@@ -55,7 +55,7 @@ périmètre.
 ### Réglages
 
 - Raccourci de verrouillage ; combinaison + code (ancien code requis pour changer le code) ;
-  durée max ; choix de la caméra ; photos on/off ; lancement au démarrage (off par défaut).
+  choix de la caméra ; photos on/off ; lancement au démarrage (off par défaut).
 
 ## Interfaces (corps exacts)
 
@@ -101,12 +101,12 @@ erreur/sortie depuis `Bloqué` appelle `Unblock()`.
 ## Tests attendus phase 2 (Core, fakes uniquement)
 
 Déverrouillage par code et par combinaison ; mauvais code ; abandon 5 s ; délai 10 s ;
-annulation photo F17 ; auto-unlock ; exception pendant blocage.
+annulation photo F17 ; retour de session Windows ; exception pendant blocage.
 
 ## Recette d'acceptation manuelle (par OS, §5 de la spec d'origine)
 
 7 étapes : verrouillage par raccourci ; déverrouillage par combo/code sans photo ni modificateur
-bloqué ; frappe aléatoire (timing photo) ; photo mauvais code ; libération auto 1 min ;
+bloqué ; frappe aléatoire (timing photo) ; photo mauvais code ; libération au retour de session Windows ;
 récupération après kill du processus ; retrait permission/caméra.
 
 ## Hors périmètre
