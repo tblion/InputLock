@@ -67,6 +67,9 @@ public sealed class AppServices : IDisposable
     /// <summary>Permissions système (assistant : Check + OpenSystemSettings).</summary>
     public IPermissionService Permissions => _permissions;
 
+    /// <summary>État d'une autorisation précise, sans ouvrir de demande système.</summary>
+    public PermissionStatus CheckPermission(PermissionKind kind) => _permissions.Check(kind);
+
     /// <summary>Caméra courante (assistant : aperçu ; remplacée par ApplySettings).</summary>
     public ICamera Camera => _camera;
 

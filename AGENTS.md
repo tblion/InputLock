@@ -4,6 +4,7 @@
 
 - Exécuter tests, diagnostics et validations produit uniquement dans une VM Parallels adaptée, jamais sur l’hôte. Si elle est indisponible ou ne démarre pas, signaler le blocage au lieu de basculer sur l’hôte.
 - VM macOS de validation : `OS X`, compte `parralel`. Les identifiants locaux sont dans `vm.md`, ignoré par Git ; ne pas les recopier dans des fichiers suivis, des logs ou les réponses.
+- Pour valider une modification dans la VM, remplacer et relancer l’application LockScreen existante sans demander d’autorisation intermédiaire ; éviter de multiplier les versions et préserver une sauvegarde restaurable. Traiter les éventuelles demandes d’autorisations système nécessaires.
 - Les tests C# sont temporairement désactivés par consigne utilisateur : ne pas lancer `dotnet test` avant leur réactivation.
 - Build Release dans la VM : `dotnet build LockScreen.slnx -c Release`. Lancer l’application : `dotnet run --project src/LockScreen.App/LockScreen.App.csproj -c Release --no-build`.
 - Les tests automatisés ne doivent pas activer le blocage réel. Pour les scénarios manuels, suivre `docs/tests/phase-2-app.md`, ne jamais consigner les touches du code ou de la combinaison et garder un moyen immédiat de récupérer la VM.

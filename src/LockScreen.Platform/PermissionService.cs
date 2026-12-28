@@ -15,6 +15,7 @@ public sealed class PermissionService : IPermissionService
 {
     private const int ListenEventRequest = 1; // kIOHIDRequestTypeListenEvent (IOHIDLib.h)
     private const int AccessGranted = 0;      // kIOHIDAccessTypeGranted (IOHIDLib.h)
+    private static readonly Lazy<IntPtr> AvFoundationHandle = new(LoadAvFoundation);
 
     public PermissionStatus Check()
     {
@@ -25,6 +26,23 @@ public sealed class PermissionService : IPermissionService
 
         // Windows et Linux X11 : pas de garde système pour le hook ni la caméra
         return PermissionStatus.Granted;
+    }
+
+    /// <summary>Vérifie une autorisation séparément, sans déclencher de demande d'accès.</summary>
+    public PermissionStatus Check(PermissionKind kind)
+    {
+        if (!RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+        {
+            return PermissionStatus.Unknown;
+        }
+
+        return kind switch
+        {
+            PermissionKind.Accessibility => CheckAccessibility(),
+            PermissionKind.InputMonitoring => CheckInputMonitoring(),
+            PermissionKind.Camera => CheckCamera(),
+            _ => PermissionStatus.Unknown,
+        };
     }
 
     /// <summary>Ouvre le panneau système adapté (macOS) ; no-op ailleurs.</summary>
@@ -62,6 +80,17 @@ public sealed class PermissionService : IPermissionService
 
     private static PermissionStatus CheckMacOs()
     {
+        PermissionStatus accessibility = CheckAccessibility();
+        if (accessibility != PermissionStatus.Granted)
+        {
+            return accessibility;
+        }
+
+        return CheckInputMonitoring();
+    }
+
+    private static PermissionStatus CheckAccessibility()
+    {
         bool trusted;
         try
         {
@@ -72,11 +101,11 @@ public sealed class PermissionService : IPermissionService
             return PermissionStatus.Unknown;
         }
 
-        if (!trusted)
-        {
-            return PermissionStatus.Denied;
-        }
+        return trusted ? PermissionStatus.Granted : PermissionStatus.Denied;
+    }
 
+    private static PermissionStatus CheckInputMonitoring()
+    {
         try
         {
             return IOHIDCheckAccess(ListenEventRequest) == AccessGranted
@@ -89,9 +118,92 @@ public sealed class PermissionService : IPermissionService
         }
     }
 
+    private static PermissionStatus CheckCamera()
+    {
+        try
+        {
+            if (AvFoundationHandle.Value == IntPtr.Zero)
+            {
+                return PermissionStatus.Unknown;
+            }
+
+            IntPtr nsStringClass = objc_getClass("NSString");
+            if (nsStringClass == IntPtr.Zero)
+            {
+                return PermissionStatus.Unknown;
+            }
+
+            IntPtr stringSelector = sel_registerName("stringWithUTF8String:");
+            if (stringSelector == IntPtr.Zero)
+            {
+                return PermissionStatus.Unknown;
+            }
+
+            IntPtr mediaType = objc_msgSend_string(nsStringClass, stringSelector, "vide");
+            if (mediaType == IntPtr.Zero)
+            {
+                return PermissionStatus.Unknown;
+            }
+
+            IntPtr captureDeviceClass = objc_getClass("AVCaptureDevice");
+            if (captureDeviceClass == IntPtr.Zero)
+            {
+                return PermissionStatus.Unknown;
+            }
+
+            IntPtr authorizationSelector = sel_registerName("authorizationStatusForMediaType:");
+            if (authorizationSelector == IntPtr.Zero)
+            {
+                return PermissionStatus.Unknown;
+            }
+
+            long status = objc_msgSend_long(captureDeviceClass, authorizationSelector, mediaType);
+
+            return status switch
+            {
+                0 => PermissionStatus.Unknown, // non déterminée : aucune demande n'est lancée
+                1 or 2 => PermissionStatus.Denied,
+                3 => PermissionStatus.Granted,
+                _ => PermissionStatus.Unknown,
+            };
+        }
+        catch (Exception)
+        {
+            return PermissionStatus.Unknown;
+        }
+    }
+
+    private static IntPtr LoadAvFoundation()
+    {
+        try
+        {
+            return NativeLibrary.TryLoad(
+                "/System/Library/Frameworks/AVFoundation.framework/AVFoundation",
+                out IntPtr handle)
+                ? handle
+                : IntPtr.Zero;
+        }
+        catch (Exception)
+        {
+            return IntPtr.Zero;
+        }
+    }
+
     [DllImport("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")]
     private static extern bool AXIsProcessTrusted();
 
     [DllImport("/System/Library/Frameworks/IOKit.framework/IOKit")]
     private static extern int IOHIDCheckAccess(int requestType);
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_getClass")]
+    private static extern IntPtr objc_getClass(string name);
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "sel_registerName")]
+    private static extern IntPtr sel_registerName(string name);
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
+    private static extern IntPtr objc_msgSend_string(IntPtr receiver, IntPtr selector, string value);
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")]
+    private static extern long objc_msgSend_long(IntPtr receiver, IntPtr selector, IntPtr value);
 }

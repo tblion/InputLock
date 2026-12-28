@@ -15,14 +15,20 @@ internal sealed class SessionUnlockMonitor : IDisposable
         ObjC.import('CoreGraphics');
         ObjC.bindFunction('CGSessionCopyCurrentDictionary', ['id', []]);
 
+        function writeProtocolMessage(message) {
+          var text = $.NSString.alloc.initWithUTF8String(message + '\n');
+          var data = text.dataUsingEncoding($.NSUTF8StringEncoding);
+          $.NSFileHandle.fileHandleWithStandardOutput.writeData(data);
+        }
+
         var center = $.NSDistributedNotificationCenter.defaultCenter;
         var lockedToken = center.addObserverForNameObjectQueueUsingBlock(
           $('com.apple.screenIsLocked'), $(), $(),
-          function (_) { console.log('LOCKED'); }
+          function (_) { writeProtocolMessage('LOCKED'); }
         );
         var unlockedToken = center.addObserverForNameObjectQueueUsingBlock(
           $('com.apple.screenIsUnlocked'), $(), $(),
-          function (_) { console.log('UNLOCKED'); }
+          function (_) { writeProtocolMessage('UNLOCKED'); }
         );
 
         var session = ObjC.deepUnwrap($.CGSessionCopyCurrentDictionary());
@@ -34,8 +40,8 @@ internal sealed class SessionUnlockMonitor : IDisposable
                    session['kCGSessionLoginDoneKey'] === true) {
           initialState = 'UNLOCKED';
         }
-        console.log(initialState);
-        console.log('READY');
+        writeProtocolMessage(initialState);
+        writeProtocolMessage('READY');
         $.NSRunLoop.currentRunLoop.run;
         """;
 

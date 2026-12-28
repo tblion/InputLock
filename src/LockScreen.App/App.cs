@@ -10,7 +10,7 @@ namespace LockScreen.App;
 /// ShutdownMode doit être OnExplicitShutdown : avec le défaut (OnLastWindowClose), fermer la
 /// dernière fenêtre tuerait l'app alors que l'icône tray vit encore (ruling Task 10 ; le spike
 /// survivait grâce à sa fenêtre visible — ici plus aucune fenêtre n'est obligatoire).
-/// Pure code (pas d'App.axaml : aucun style ni ressource nécessaire).
+/// Pure code (pas d'App.axaml ; les fenêtres appliquent leur thème localement si nécessaire).
 /// </summary>
 public sealed class App : Application
 {
